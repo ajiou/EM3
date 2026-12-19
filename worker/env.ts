@@ -8,8 +8,8 @@ export interface Env {
 	VAPID_PUBLIC_KEY: string;
 	/** Base64url of the P-256 private scalar (32 bytes). */
 	VAPID_PRIVATE_KEY: string;
-	/** `mailto:` or `https:` contact that push services may use to reach the operator. */
-	VAPID_SUBJECT: string;
+	/** `mailto:` or `https:` contact that push services may use to reach the operator; the site's own address when unset. */
+	VAPID_SUBJECT?: string;
 	/** Local only (.dev.vars): the Vite dev server's origin, whose /api proxy forwards its own Origin header. */
 	DEV_ORIGIN?: string;
 }

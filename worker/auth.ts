@@ -15,6 +15,8 @@ export interface User {
 	token: string;
 	token_ok: number;
 	locale: string;
+	/** Where this user last opened EM3; null until the first visit after migration 0006. */
+	origin: string | null;
 }
 
 const now = () => Date.now();
@@ -77,11 +79,11 @@ export const routes = [
 		const lang = LOCALES.includes(locale ?? "") ? locale! : "zh-TW";
 		const t = now();
 		const user = await ctx.env.DB.prepare(
-			`INSERT INTO users (site, moodle_userid, fullname, token, token_ok, locale, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
-			 ON CONFLICT (site, moodle_userid) DO UPDATE SET fullname = excluded.fullname, token = excluded.token, token_ok = 1, locale = excluded.locale, updated_at = excluded.updated_at
+			`INSERT INTO users (site, moodle_userid, fullname, token, token_ok, locale, origin, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)
+			 ON CONFLICT (site, moodle_userid) DO UPDATE SET fullname = excluded.fullname, token = excluded.token, token_ok = 1, locale = excluded.locale, origin = excluded.origin, updated_at = excluded.updated_at
 			 RETURNING *`
 		)
-			.bind(site, info.userid, info.fullname, sealed, lang, t, t)
+			.bind(site, info.userid, info.fullname, sealed, lang, ctx.url.origin, t, t)
 			.first<User>();
 		const raw = b64url.encode(randomBytes(32));
 		await ctx.env.DB.prepare("INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
@@ -92,7 +94,12 @@ export const routes = [
 		return json(account(user!), 200, { "set-cookie": sessionCookie(raw, SESSION_DAYS * 86400) });
 	}),
 
-	route("GET", "/api/session", async ctx => json(account(await requireUser(ctx)))),
+	route("GET", "/api/session", async ctx => {
+		const user = await requireUser(ctx);
+		// Keeps reminder links right after EM3 moves to another domain.
+		if (user.origin !== ctx.url.origin) ctx.waitUntil(ctx.env.DB.prepare("UPDATE users SET origin = ? WHERE id = ?").bind(ctx.url.origin, user.id).run());
+		return json(account(user));
+	}),
 
 	route("PUT", "/api/session/locale", async ctx => {
 		const user = await requireUser(ctx);

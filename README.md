@@ -149,6 +149,17 @@ E3 的「教材」其實是資料夾，而大部分資料夾裡只有一份投�
 
 如果 EM3 讓你少遲交了一次作業，請到 [GitHub](https://github.com/elvisdragonmao/EM3) 按一顆 ⭐，讓更多同學找到它。發現問題或有想要的功能，歡迎開 [issue](https://github.com/elvisdragonmao/EM3/issues)。
 
+## 架一個自己的 EM3
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ajiou/em3)
+
+按下按鈕，照畫面登入 Cloudflare 和 GitHub，就會有一份自己的 EM3，伺服器版的提醒、同步和助教協作都能用。資料庫和加密金鑰會在部署時自動建立。
+
+- Worker 名稱請保留 `em3`。要改名的話，`wrangler.jsonc` 裡 `services` 的 `service` 也要一起改。
+- 畫面上的 `VITE_` 欄位是選用的網站分析，留空就好。
+- 部署完成後會拿到 `workers.dev` 網址。想用自己的網域，到 Cloudflare 的 Worker 設定新增即可，提醒裡的連結會在你下次打開 EM3 時自動跟著換。
+- 選伺服器版的人，Moodle 登入憑證會加密存在你的 Cloudflare 帳號裡。開放給別人用之前，請先讓他們知道。
+
 ## 隱私
 
 - **你選資料放哪裡。** 瀏覽器一律直接呼叫你所選學校的 Moodle 行動版 API。本機版不連 EM3 伺服器；伺服器版把 Moodle 登入憑證用 AES-256-GCM 加密存在 EM3 伺服器（Cloudflare D1），用來提醒、同步和助教協作。切回本機版就會刪掉伺服器上你的所有資料。

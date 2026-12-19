@@ -37,8 +37,9 @@ interface SubscriptionRow {
 }
 
 const now = () => Date.now();
-const appOrigin = (env: Env) => env.DEV_ORIGIN ?? "https://e3.emtech.cc";
-const vapid = (env: Env): Vapid => ({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT });
+/** The fallback only covers users who have not opened EM3 since migration 0006. */
+export const appOrigin = (env: Pick<Env, "DEV_ORIGIN">, user: Pick<User, "origin">) => env.DEV_ORIGIN ?? user.origin ?? "https://e3.emtech.cc";
+const vapid = (env: Env, user: User): Vapid => ({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || appOrigin(env, user) });
 
 function parseLeads(raw: string): number[] {
 	try {
@@ -167,8 +168,8 @@ const subscriptions = (env: Env, userId: number) =>
 		.then(r => r.results);
 
 /** Push to every device; subscriptions the push service says are gone are deleted. */
-async function pushAll(env: Env, subs: SubscriptionRow[], payload: unknown, opts: Parameters<typeof sendPush>[3]) {
-	const results = await Promise.all(subs.map(s => sendPush(vapid(env), s, payload, opts)));
+async function pushAll(env: Env, user: User, subs: SubscriptionRow[], payload: unknown, opts: Parameters<typeof sendPush>[3]) {
+	const results = await Promise.all(subs.map(s => sendPush(vapid(env, user), s, payload, opts)));
 	const gone = subs.filter((_, i) => results[i].gone).map(s => s.id);
 	if (gone.length) await env.DB.prepare("DELETE FROM push_subscriptions WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(gone)).run();
 	return results;
@@ -235,7 +236,7 @@ interface Notice {
 }
 
 function deadlineNotice(env: Env, user: DueUser, reminder: Reminder, at: number): Notice {
-	const text = reminderText(reminder, user.locale, at, appOrigin(env));
+	const text = reminderText(reminder, user.locale, at, appOrigin(env, user));
 	const left = reminder.event.timesort - at;
 	return {
 		payload: { title: text.title, body: text.body, url: text.url, tag: text.tag },
@@ -250,7 +251,7 @@ function activityNotice(env: Env, user: DueUser, activity: Activity, at: number)
 	const left = activity.due - at;
 	const title = m.activityTitle(activity.name, activity.kind === "quiz");
 	const body = left > 0 ? m.dueBody(course, m.left(left / 60), formatDue(activity.due, user.locale)) : course;
-	const url = activityUrl(appOrigin(env), activity);
+	const url = activityUrl(appOrigin(env, user), activity);
 	const tag = `em3-new-${activity.cmid}`;
 	return {
 		payload: { title, body, url, tag },
@@ -263,7 +264,7 @@ async function deliver(env: Env, user: DueUser, notices: Notice[]) {
 	if (!notices.length) return [];
 	const [subs, webhook] = await Promise.all([subscriptions(env, user.id), discordUrl(env, user.discord_webhook)]);
 	const [push, discord] = await Promise.all([
-		Promise.all(notices.map(n => pushAll(env, subs, n.payload, n.options))),
+		Promise.all(notices.map(n => pushAll(env, user, subs, n.payload, n.options))),
 		webhook
 			? sendDiscord(
 					webhook,
@@ -379,9 +380,9 @@ export const routes: Route[] = [
 		const user = await requireUser(ctx);
 		const { env } = ctx;
 		const m = messages(user.locale);
-		const url = `${appOrigin(env)}/#/settings`;
+		const url = `${appOrigin(env, user)}/#/settings`;
 		const subs = await subscriptions(env, user.id);
-		const push = await pushAll(env, subs, { title: m.testTitle, body: m.testBody, url, tag: "em3-test" }, { ttl: 600, urgency: "high" });
+		const push = await pushAll(env, user, subs, { title: m.testTitle, body: m.testBody, url, tag: "em3-test" }, { ttl: 600, urgency: "high" });
 		const results: { channel: "push" | "discord"; ok: boolean; status: number; gone: boolean; service?: string; endpoint?: string; error?: string }[] = subs.map((s, i) => ({
 			channel: "push",
 			service: pushService(s.endpoint),

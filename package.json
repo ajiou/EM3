@@ -6,7 +6,7 @@
 	"scripts": {
 		"build": "tsc -b && vite build",
 		"db:migrate": "wrangler d1 migrations apply em3 --local",
-		"deploy": "pnpm build && wrangler d1 migrations apply em3 --remote && wrangler deploy",
+		"deploy": "pnpm build && (wrangler d1 migrations apply DB --remote || (wrangler d1 create em3 --location apac && wrangler d1 migrations apply DB --remote)) && wrangler deploy && node scripts/ensure-secrets.mjs",
 		"dev": "vite",
 		"dev:server": "mkdir -p dist && wrangler dev --port 8787",
 		"format": "prettier --write .",

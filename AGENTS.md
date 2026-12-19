@@ -219,4 +219,6 @@ pnpm dev                                   # Vite on :5173, proxies /api to :878
 
 `main` deploys to Cloudflare Workers at `https://e3.emtech.cc` via the `deploy` job in `.github/workflows/ci.yml`, which applies D1 migrations (`wrangler d1 migrations apply em3 --remote`) and then runs `wrangler deploy`. It needs the `CLOUDFLARE_API_TOKEN` repository secret with Workers and D1 edit permissions. Manual deploy: `pnpm run deploy` (uses `wrangler.jsonc`).
 
+`pnpm run deploy` (also used by the Deploy to Cloudflare button) creates missing keys with `scripts/ensure-secrets.mjs` and never replaces existing ones. To set them by hand instead:
+
 Production secrets, set once with `wrangler secret put`: `TOKEN_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (generate with `node scripts/server-keys.mjs`; leave out `DEV_ORIGIN`). Don't rotate them casually: a new `TOKEN_KEY` makes every stored token unreadable, and a new VAPID key drops every push subscription.
